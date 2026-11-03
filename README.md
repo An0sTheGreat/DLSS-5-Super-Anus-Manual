@@ -4,7 +4,7 @@ An experimental 64-bit ReShade add-on that extends RenoDX DLSS with practical
 DLSS 5 Neural Rendering controls, cost scaling, presets, DX11 compatibility,
 and PNG screenshot pairs.
 
-The current standalone release is **v1.1.2.31**. Download the loose `.addon64`
+The current standalone release is **v1.1.4.34**. Download the loose `.addon64`
 file from the [Releases](https://github.com/An0sTheGreat/DLSS-5-Super-Anus-Manual/releases)
 page for manual installation.
 
@@ -16,6 +16,9 @@ page for manual installation.
 > NVIDIA runtime files are required but are not included or redistributed by
 > this project. Obtain them from a legitimate game, driver, or software
 > installation for which you have permission to use the files.
+>
+> On NVIDIA driver 617.42 use `nvngx_dlssnr.dll` 310.9.16 (RTX 50 series): every
+> 310.8 build runs about 40x slower there with a much weaker neural result.
 
 ## Release channels
 

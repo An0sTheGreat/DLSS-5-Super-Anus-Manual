@@ -12,6 +12,10 @@ for v1.0 validation. It is not a dependency-complete SDK checkout.
 - NVIDIA NGX/DLSS SDK headers and import libraries.
 - MinHook for the experimental DX11 bridge.
 - Vulkan headers for the exploratory Vulkan probe only.
+- A SPIR-V-capable `dxc` for the Vulkan neural pass shader (`src/vulkan_nr_range.hlsl`): the Windows SDK copy is built without
+  SPIR-V, so unpack a DirectXShaderCompiler release zip (tested: `dxc_2026_09_29.zip`) into `build\dxc-spirv` so that
+  `build\dxc-spirvind\dxc.exe` exists. `scriptsuilduild-vulkan-range-shader.cmd` regenerates
+  `srculkan_nr_range_shader.hpp`; `scripts	est	est-vulkan-nr-range.cmd` checks it on a real GPU.
 
 The current `.cmd` files reflect the maintainer's Windows toolchain layout.
 Review their `VCVARS`, SDK, ReShade, ImGui, NGX, and MinHook paths before running

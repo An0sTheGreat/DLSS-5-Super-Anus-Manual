@@ -33,6 +33,7 @@
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
 #include <windows.h>
+#include <psapi.h>
 #include <d3d11_4.h>
 #include <d3d12.h>
 #include <dxgi1_4.h>
@@ -115,7 +116,21 @@ static bool ResolveEmbeddedReShade()
     strcpy_s(slash + 1, MAX_PATH - (slash + 1 - g_reshade_path), "dxgi.dll");
 
     g_reshade_module = GetModuleHandleA(g_reshade_path);
-    if (g_reshade_module == nullptr) return false;
+    if (g_reshade_module == nullptr)
+    {
+        // Not installed as a dxgi.dll proxy (Vulkan games load ReShade as a layer, e.g.
+        // ReShade64.dll): take the loaded module that exports the add-on API instead.
+        HMODULE modules[1024];
+        DWORD needed = 0;
+        if (!K32EnumProcessModules(GetCurrentProcess(), modules, sizeof(modules), &needed)) return false;
+        const size_t count = (needed < sizeof(modules) ? needed : sizeof(modules)) / sizeof(HMODULE);
+        for (size_t i = 0; i < count && g_reshade_module == nullptr; ++i)
+            if (GetProcAddress(modules[i], "ReShadeRegisterEventForAddon") != nullptr &&
+                GetProcAddress(modules[i], "ReShadeUnregisterEventForAddon") != nullptr)
+                g_reshade_module = modules[i];
+        if (g_reshade_module == nullptr) return false;
+        GetModuleFileNameA(g_reshade_module, g_reshade_path, MAX_PATH);
+    }
 
     g_register_event_for_addon = reinterpret_cast<RegisterEventForAddonFn>(
         GetProcAddress(g_reshade_module, "ReShadeRegisterEventForAddon"));

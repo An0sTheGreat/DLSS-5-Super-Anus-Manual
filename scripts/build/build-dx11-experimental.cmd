@@ -189,6 +189,28 @@ if /i "%~1"=="manager-release-1.1.2" (
  set NR_FEEDER_PATCH=--feeder-embedded "%ROOT%build\dlss5_feed_embedded.dll"
  if not exist "%ROOT%build\manager-1.1.2-addon" mkdir "%ROOT%build\manager-1.1.2-addon" || exit /b 1
 )
+if /i "%~1"=="manager-release-1.1.3" (
+ set "NR_OUTPUT=%ROOT%build\manager-1.1.3-addon\renodx-dlss5-super-anus.addon64"
+ set "NR_PROBE_DEFINE=/DNR_DX11_GAME_TEST /DNR_EXPERIMENTAL_VULKAN /DNR_NESTED_SOURCE_GUARD /DNR_MULTIPASS_EDGE_RELEASE /DNR_STARTUP_HISTORY_RELEASE /DNR_VRAM_WARNING_RELEASE /DNR_DX11_BRIDGE_RETENTION_RELEASE /DNR_DX11_NEURAL_CONTROLS_RELEASE"
+ set "NR_VALIDATION_FLAGS=--dx11-game-test --experimental-vulkan --integrated-feeder-release --addon-version 1.1.3 --addon-build 33"
+ set "NR_PATCH_FLAGS=--addon-build 33 --addon-version 1.1.3 --release-version"
+ set "NR_TEST_DEFINE=/DNR_DX11_GAME_TEST"
+ set NR_VULKAN_INCLUDE=/I "%ROOT%build\vulkan-headers-api\Include"
+ set "NR_FEEDER_BUILD=1"
+ set NR_FEEDER_PATCH=--feeder-embedded "%ROOT%build\dlss5_feed_embedded.dll"
+ if not exist "%ROOT%build\manager-1.1.3-addon" mkdir "%ROOT%build\manager-1.1.3-addon" || exit /b 1
+)
+if /i "%~1"=="vulkan-instance-reload-preview" (
+ set "NR_OUTPUT=%ROOT%..\..\artifacts\vulkan-instance-reload-preview\renodx-dlss5-super-anus.addon64"
+ set "NR_PROBE_DEFINE=/DNR_DX11_GAME_TEST /DNR_EXPERIMENTAL_VULKAN /DNR_NESTED_SOURCE_GUARD /DNR_MULTIPASS_EDGE_RELEASE /DNR_STARTUP_HISTORY_RELEASE /DNR_VRAM_WARNING_RELEASE /DNR_DX11_BRIDGE_RETENTION_RELEASE /DNR_DX11_NEURAL_CONTROLS_RELEASE"
+ set "NR_VALIDATION_FLAGS=--dx11-game-test --experimental-vulkan --integrated-feeder-preview --addon-version 1.1.2 --addon-build 32"
+ set "NR_PATCH_FLAGS=--addon-build 32 --addon-version 1.1.2"
+ set "NR_TEST_DEFINE=/DNR_DX11_GAME_TEST"
+ set NR_VULKAN_INCLUDE=/I "%ROOT%build\vulkan-headers-api\Include"
+ set "NR_FEEDER_BUILD=1"
+ set NR_FEEDER_PATCH=--feeder-embedded "%ROOT%build\dlss5_feed_embedded.dll"
+ if not exist "%ROOT%..\..\artifacts\vulkan-instance-reload-preview" mkdir "%ROOT%..\..\artifacts\vulkan-instance-reload-preview" || exit /b 1
+)
 if /i "%~1"=="integrated-feeder-preview" (
  set "NR_OUTPUT=%ROOT%..\..\artifacts\integrated-feeder-preview\renodx-dlss5-super-anus.addon64"
  set "NR_PROBE_DEFINE=/DNR_DX11_GAME_TEST /DNR_EXPERIMENTAL_VULKAN /DNR_NESTED_SOURCE_GUARD /DNR_MULTIPASS_EDGE_RELEASE /DNR_STARTUP_HISTORY_RELEASE /DNR_VRAM_WARNING_RELEASE /DNR_DX11_BRIDGE_RETENTION_RELEASE /DNR_DX11_NEURAL_CONTROLS_RELEASE"
@@ -209,6 +231,17 @@ if /i "%~1"=="vram-warning-preview" (
  set NR_VULKAN_INCLUDE=/I "%ROOT%build\vulkan-headers-api\Include"
  if not exist "%ROOT%build\v109-vram-warning-preview" mkdir "%ROOT%build\v109-vram-warning-preview" || exit /b 1
 )
+if /i "%~1"=="manager-release-1.1.4" (
+ set "NR_OUTPUT=%ROOT%build\manager-1.1.4-addon\renodx-dlss5-super-anus.addon64"
+ set "NR_PROBE_DEFINE=/DNR_DX11_GAME_TEST /DNR_EXPERIMENTAL_VULKAN /DNR_NESTED_SOURCE_GUARD /DNR_MULTIPASS_EDGE_RELEASE /DNR_STARTUP_HISTORY_RELEASE /DNR_VRAM_WARNING_RELEASE /DNR_DX11_BRIDGE_RETENTION_RELEASE /DNR_DX11_NEURAL_CONTROLS_RELEASE"
+ set "NR_VALIDATION_FLAGS=--dx11-game-test --experimental-vulkan --integrated-feeder-release --addon-version 1.1.4 --addon-build 34"
+ set "NR_PATCH_FLAGS=--addon-build 34 --addon-version 1.1.4 --release-version"
+ set "NR_TEST_DEFINE=/DNR_DX11_GAME_TEST"
+ set NR_VULKAN_INCLUDE=/I "%ROOT%build\vulkan-headers-api\Include"
+ set "NR_FEEDER_BUILD=1"
+ set NR_FEEDER_PATCH=--feeder-embedded "%ROOT%build\dlss5_feed_embedded.dll"
+ if not exist "%ROOT%build\manager-1.1.4-addon" mkdir "%ROOT%build\manager-1.1.4-addon" || exit /b 1
+)
 call "C:\Program Files (x86)\Microsoft Visual Studio\18\BuildTools\VC\Auxiliary\Build\vcvars64.bat" >nul || exit /b 1
 "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T cs_6_0 /E Resample /Fo "%ROOT%build\neural_resample_v66.cso" "%ROOT%src\neural_resample.hlsl" || exit /b 1
 python "%ROOT%tools\binary_to_header.py" "%ROOT%build\neural_resample_v66.cso" "%ROOT%src\neural_resample_shader.hpp" g_neural_resample_shader || exit /b 1
@@ -218,24 +251,26 @@ python "%ROOT%tools\binary_to_header.py" "%ROOT%build\neural_resample_edge_v66.c
 python "%ROOT%tools\binary_to_header.py" "%ROOT%build\screenshot_copy.cso" "%ROOT%src\screenshot_copy_shader.hpp" g_screenshot_copy_shader || exit /b 1
 "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\fxc.exe" /nologo /T cs_5_0 /E main /O3 /Fo "%ROOT%build\dx11_depth_convert.cso" "%ROOT%src\dx11_depth_convert.hlsl" || exit /b 1
 python "%ROOT%tools\binary_to_header.py" "%ROOT%build\dx11_depth_convert.cso" "%ROOT%src\dx11_depth_convert_shader.hpp" g_dx11_depth_convert_shader || exit /b 1
+call "%ROOT%scripts\build\build-vulkan-range-shader.cmd" || exit /b 1
 cl /nologo /std:c++20 /EHsc /W4 /WX /Fo"%ROOT%build\scale_history.obj" /Fe"%ROOT%build\scale_history.exe" "%ROOT%tests\scale_history.cpp" || exit /b 1
 "%ROOT%build\scale_history.exe" || exit /b 1
 cl /nologo /c /std:c++20 /MD /EHs-c- /O2 /Oi /GS- /GR- /guard:cf- /Zl /Brepro /W4 /WX /DNR_EXPERIMENTAL_DX11 %NR_PROBE_DEFINE% ^
  /I "%ROOT%build\minhook-api\include" /I "%ROOT%build\dlss-sdk-api\include" %NR_VULKAN_INCLUDE% /I "C:\tmp\reshade-source\include" /I "C:\tmp\imgui-source" ^
  /Fo"%ROOT%build\neural_resolution_dx11.obj" "%ROOT%src\neural_resolution_addon.cpp" || exit /b 1
 ml64 /nologo /c /Fo"%ROOT%build\embedded_bridges_dx11.obj" "%ROOT%src\embedded_bridges.asm" || exit /b 1
+ml64 /nologo /c /Fo"%ROOT%build\vulkan_init_thunks.obj" "%ROOT%src\vulkan_init_thunks.asm" || exit /b 1
 cl /nologo /c /MD /O2 /GS- /Zl /Brepro /Fo"%ROOT%build\\" "%ROOT%build\minhook-api\src\hook.c" "%ROOT%build\minhook-api\src\buffer.c" "%ROOT%build\minhook-api\src\trampoline.c" "%ROOT%build\minhook-api\src\hde\hde64.c" || exit /b 1
 for %%T in (dx11_preinit_rollback dx11_native_registry dx11_replacement_session dx11_core_shutdown framegen_boundary) do (
 cl /nologo /std:c++20 /MD /EHsc /O2 /W4 /WX %NR_TEST_DEFINE% ^
  /I "%ROOT%build\minhook-api\include" /I "%ROOT%build\dlss-sdk-api\include" /I "C:\tmp\reshade-source\include" /I "C:\tmp\imgui-source" ^
  /Fo"%ROOT%build\%%T.obj" /Fe"%ROOT%build\%%T.exe" "%ROOT%tests\%%T.cpp" ^
- "%ROOT%build\hook.obj" "%ROOT%build\buffer.obj" "%ROOT%build\trampoline.obj" "%ROOT%build\hde64.obj" ^
+ "%ROOT%build\hook.obj" "%ROOT%build\buffer.obj" "%ROOT%build\trampoline.obj" "%ROOT%build\hde64.obj" "%ROOT%build\vulkan_init_thunks.obj" ^
  /link d3d11.lib d3d12.lib dxgi.lib user32.lib Psapi.lib ole32.lib windowscodecs.lib uuid.lib || exit /b 1
 "%ROOT%build\%%T.exe" || exit /b 1
 )
 link /nologo /dll /nodefaultlib /entry:combined_entry /dynamicbase /incremental:no /Brepro /opt:ref /opt:icf ^
  /map:"%ROOT%build\neural_resolution_dx11.map" /out:"%ROOT%build\neural_resolution_dx11_embedded.dll" ^
- "%ROOT%build\neural_resolution_dx11.obj" "%ROOT%build\embedded_bridges_dx11.obj" "%ROOT%build\hook.obj" "%ROOT%build\buffer.obj" "%ROOT%build\trampoline.obj" "%ROOT%build\hde64.obj" kernel32.lib Psapi.lib User32.lib ucrt.lib ole32.lib windowscodecs.lib uuid.lib bcrypt.lib || exit /b 1
+ "%ROOT%build\neural_resolution_dx11.obj" "%ROOT%build\embedded_bridges_dx11.obj" "%ROOT%build\vulkan_init_thunks.obj" "%ROOT%build\hook.obj" "%ROOT%build\buffer.obj" "%ROOT%build\trampoline.obj" "%ROOT%build\hde64.obj" kernel32.lib Psapi.lib User32.lib ucrt.lib ole32.lib windowscodecs.lib uuid.lib bcrypt.lib || exit /b 1
 if defined NR_FEEDER_BUILD (
  if not exist "%ROOT%build\feeder-obj" mkdir "%ROOT%build\feeder-obj" || exit /b 1
  cl /nologo /LD /EHsc /O2 /MD /W3 /std:c++20 /GS- /guard:cf- /Brepro /DFEED_EMBEDDED ^
@@ -265,6 +300,9 @@ if /i "%~1"=="manager-release-1.0.9" call "%ROOT%scripts\test\test-vulkan-export
 if /i "%~1"=="manager-release-1.1.0" call "%ROOT%scripts\test\test-vulkan-export-lookup.cmd" || exit /b 1
 if /i "%~1"=="manager-release-1.1.1" call "%ROOT%scripts\test\test-vulkan-export-lookup.cmd" || exit /b 1
 if /i "%~1"=="manager-release-1.1.2" call "%ROOT%scripts\test\test-vulkan-export-lookup.cmd" || exit /b 1
+if /i "%~1"=="manager-release-1.1.3" call "%ROOT%scripts\test\test-vulkan-export-lookup.cmd" || exit /b 1
+if /i "%~1"=="manager-release-1.1.4" call "%ROOT%scripts\test\test-vulkan-export-lookup.cmd" || exit /b 1
+if /i "%~1"=="vulkan-instance-reload-preview" call "%ROOT%scripts\test\test-vulkan-export-lookup.cmd" || exit /b 1
 if /i "%~1"=="integrated-feeder-preview" call "%ROOT%scripts\test\test-vulkan-export-lookup.cmd" || exit /b 1
 if /i "%~1"=="vram-warning-preview" call "%ROOT%scripts\test\test-vulkan-export-lookup.cmd" || exit /b 1
 copy /y "%ROOT%build\minhook-api\LICENSE.txt" "%ROOT%build\dx11-experimental-minhook-LICENSE.txt" >nul || exit /b 1

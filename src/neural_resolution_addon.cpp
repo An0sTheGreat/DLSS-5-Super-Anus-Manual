@@ -103,6 +103,16 @@ extern "C" void *memset(void *destination, int value, std::size_t count)
 extern "C" int _fltused = 0;
 #endif
 
+// Shared with src/vulkan_init_thunks.asm (C linkage, global scope).
+extern "C"
+{
+unsigned long long g_vk_init_capture[12] = {};
+void *g_vk_original_init_ext2 = nullptr, *g_vk_original_init_project = nullptr, *g_vk_original_init_project_ext = nullptr;
+void vk_init_ext2_thunk();
+void vk_init_project_thunk();
+void vk_init_project_ext_thunk();
+}
+
 namespace
 {
 constexpr std::uintptr_t kEvaluateWrapperRva = 0x5D880;
@@ -171,6 +181,7 @@ std::atomic_uint g_multipass_vram_failure_generation = 0;
 std::atomic_bool g_command_registry_warning_logged = false;
 std::atomic_bool g_hook_installed = true;
 HMODULE g_target_module = nullptr;
+bool g_diagnostic_telemetry = false; // ReShade.ini DiagnosticTelemetry=1; off in normal use
 
 using GetHostModuleFunction = HMODULE (*)();
 using GetConfigFunction = bool (*)(void *, reshade::api::effect_runtime *, const char *, const char *, char *, std::size_t *);
@@ -184,6 +195,37 @@ LogFunction g_log = nullptr;
 RegisterEventForAddonFunction g_register_event_for_addon = nullptr;
 UnregisterEventForAddonFunction g_unregister_event_for_addon = nullptr;
 bool g_overlay_event_registered = false;
+bool g_host_pinned = false;
+std::atomic_bool g_vulkan_device_seen = false;
+std::atomic_uint g_filtered_upstream_messages = 0;
+using UpstreamLogFunction = void (*)(void *, int, const char *);
+UpstreamLogFunction g_upstream_log = nullptr;
+// Data slot in the upstream RenoDX image holding its cached ReShadeLogMessage pointer.
+constexpr std::uintptr_t kUpstreamLogSlotRva = 0x270F70;
+
+// Upstream's resource tracker is DXGI-centric. On Vulkan every image view reports no format and
+// destroys arrive for resources it never tracked. Both are expected, harmless and very frequent
+// (thousands of lines per minute), so they are dropped while a Vulkan device is active.
+bool is_vulkan_bookkeeping_noise(const char *message)
+{
+    const auto starts_with = [message](const char *prefix) {
+        std::size_t i = 0; while (prefix[i] && message[i] == prefix[i]) ++i; return prefix[i] == 0; };
+    return message != nullptr &&
+        (starts_with("utils::resource::upgrade::OnCreateResourceView(Unknown format for resource view") ||
+         starts_with("utils::resource::OnDestroyResource(Resource not found for handle"));
+}
+
+void upstream_log_filter(void *module, int level, const char *message)
+{
+    if (g_vulkan_device_seen.load(std::memory_order_relaxed) && is_vulkan_bookkeeping_noise(message))
+    {
+        if (g_filtered_upstream_messages.fetch_add(1) == 0 && g_log != nullptr)
+            g_log(g_target_module, static_cast<int>(reshade::log::level::info),
+                "NR VULKAN LOG FILTER: upstream DXGI resource-tracker bookkeeping messages are suppressed on Vulkan (expected, harmless).");
+        return;
+    }
+    g_upstream_log(module, level, message);
+}
 
 enum class OverlayMessage : std::uint32_t
 {
@@ -940,7 +982,11 @@ void on_init_device(reshade::api::device *device)
     if (device->get_api() == reshade::api::device_api::d3d11) dx11_native::start_discovery();
 #endif
 #ifdef NR_EXPERIMENTAL_VULKAN
-    if (device->get_api() == reshade::api::device_api::vulkan) vulkan_native::start_discovery();
+    if (device->get_api() == reshade::api::device_api::vulkan)
+    {
+        g_vulkan_device_seen.store(true, std::memory_order_relaxed);
+        vulkan_native::start_discovery();
+    }
 #endif
     const auto backend = nr::backends::support(device->get_api());
     log_message(reshade::log::level::info, "NR V6.6 backend: API=%s; %s", backend.name, backend.reason);
@@ -1227,6 +1273,42 @@ void commit_queued_preset(ULONGLONG now)
     g_queued_message = OverlayMessage::none;
 }
 
+// DiagnosticTelemetry only: one line per second of per-interval deltas, so a frozen
+// image can be told apart from stalled evaluation, fallback or a native route.
+void log_telemetry(ULONGLONG now)
+{
+    static ULONGLONG next = 0;
+    static unsigned presents = 0, evaluations = 0, successes = 0, scaled = 0, fallbacks = 0, transition = 0,
+        off = 0, quiesce = 0, partial = 0, rewrapped = 0, passthrough = 0;
+    ++presents;
+    if (now < next) return;
+    next = now + 1000;
+    const auto delta = [](unsigned &last, unsigned current) { const unsigned d = current - last; last = current; return d; };
+    const unsigned frames = presents; presents = 0;
+    nr::PassControls controls;
+    {
+        ScopedLock lock(dx12::g_render_mutex);
+        controls = g_pass_controls;
+    }
+    const auto &p2 = controls.extra[0], &p3 = controls.extra[1];
+    log_message(reshade::log::level::info,
+        "NR TELEMETRY: presents=%u eval=%u ok=%u resolved=%u fallback=%u transition-native=%u off=%u quiesce=%u partial=%u "
+        "scale applied=%d pending=%d effective=%d passes=%u motion=%d preset=%d enabled=%d "
+        "p1[mode=%d t=%d c=%d s=%d] p2[mode=%d t=%d c=%d s=%d] p3[mode=%d t=%d c=%d s=%d] "
+        "sets pooled=%u retiring=%u cached=%uMiB snippet rewrapped=%u native=%u.",
+        frames, delta(evaluations, g_evaluation_calls.load()), delta(successes, g_successful_evaluations.load()),
+        delta(scaled, g_scaled_calls.load()), delta(fallbacks, g_scale_fallback_calls.load()),
+        delta(transition, g_transition_native_calls.load()), delta(off, g_off_evaluation_calls.load()),
+        delta(quiesce, g_quiesce_native_calls.load()), delta(partial, g_partial_group_suppressed.load()),
+        g_scale_percent.load(), g_pending_scale_percent.load(), g_effective_scale.load(),
+        field<unsigned>(g_target_module, 0x266FA4), static_cast<int>(g_multipass_motion_mode.load()),
+        field<int>(g_target_module, kPresetIndexRva), nr_enabled() ? 1 : 0,
+        g_resolve_mode.load(), g_transfer_percent.load(), g_color_percent.load(), g_sharpness_percent.load(),
+        p2.mode, p2.transfer, p2.color, p2.sharpness, p3.mode, p3.transfer, p3.color, p3.sharpness,
+        g_pooled_sets.load(), g_retiring_sets.load(), g_cached_mib.load(),
+        delta(rewrapped, dx12::snippet_bridge::g_rewrapped.load()), delta(passthrough, dx12::snippet_bridge::g_passthrough.load()));
+}
+
 void draw_hotkey_overlay(reshade::api::effect_runtime *runtime)
 {
     // Multiple ReShade runtimes may invoke this callback on different threads.
@@ -1268,6 +1350,7 @@ void draw_hotkey_overlay(reshade::api::effect_runtime *runtime)
             g_evaluation_calls.load(), g_successful_evaluations.load(), g_native_gate_calls.load(),
             g_native_gate_rejected.load(), static_cast<unsigned>(field<float>(g_target_module,0x270FB0)), g_scale_percent.load(),
             g_native_features.load(), g_unsafe_sets.load());
+    if (g_diagnostic_telemetry) log_telemetry(now);
     // Event-driven source diagnostics. These counters never change the original
     // frame arbitration, hook selection, preset or NGX feature state.
     static unsigned last_passes = UINT_MAX;
@@ -1666,6 +1749,26 @@ BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID)
                 GetProcAddress(host, "ReShadeRegisterEventForAddon"));
             g_unregister_event_for_addon = reinterpret_cast<UnregisterEventForAddonFunction>(
                 GetProcAddress(host, "ReShadeUnregisterEventForAddon"));
+#ifdef NR_EXPERIMENTAL_VULKAN
+            // ReShade loaded as the Vulkan layer (ReShade64.dll, not a dxgi/d3d proxy) is freed by the
+            // Vulkan loader whenever an instance is destroyed, and some games create a throwaway
+            // instance first. This add-on pins itself (upstream RenoDX), so it survives that unload
+            // but the fresh ReShade has no registration for it ("No add-on was registered"). Keeping
+            // the layer resident lets ReShade carry the registration over to the next instance.
+            char host_path[MAX_PATH] = {};
+            GetModuleFileNameA(host, host_path, static_cast<DWORD>(std::size(host_path)));
+            const char *host_name = host_path;
+            for (const char *cursor = host_path; *cursor != 0; ++cursor)
+                if (*cursor == '\\' || *cursor == '/') host_name = cursor + 1;
+            if ((host_name[0] | 0x20) == 'r' && (host_name[1] | 0x20) == 'e' && (host_name[2] | 0x20) == 's' &&
+                (host_name[3] | 0x20) == 'h' && (host_name[4] | 0x20) == 'a' && (host_name[5] | 0x20) == 'd' &&
+                (host_name[6] | 0x20) == 'e')
+            {
+                HMODULE pinned_host = nullptr;
+                g_host_pinned = GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_PIN | GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS,
+                    reinterpret_cast<LPCWSTR>(host), &pinned_host) != FALSE;
+            }
+#endif
         }
         char module_path[MAX_PATH] = {};
         GetModuleFileNameA(module, module_path, static_cast<DWORD>(std::size(module_path)));
@@ -1684,7 +1787,7 @@ BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID)
         }
         log_message(reshade::log::level::info,
 #if defined(NR_DX11_NEURAL_CONTROLS_RELEASE)
-            "NR BUILD ID: 1.1.2-integrated-feeder.1 module=%s config-schema=9.",
+            "NR BUILD ID: 1.1.4-nr-runtime-compat.1 module=%s config-schema=9.",
 #elif defined(NR_DX11_BRIDGE_RETENTION_RELEASE)
             "NR BUILD ID: 1.1.0-dx11-bridge-retention.2 module=%s config-schema=9.",
 #elif defined(NR_VRAM_WARNING_RELEASE) || defined(NR_VRAM_WARNING_PREVIEW)
@@ -1725,6 +1828,18 @@ BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID)
             "NR BUILD ID: 1.0.3-framegen-upstream.3 module=%s config-schema=7.",
 #endif
             module_path[0] != 0 ? module_path : "<unknown>");
+        if (g_host_pinned)
+        {
+            log_text(reshade::log::level::info,
+                "NR VULKAN LAYER: ReShade layer pinned so this add-on's registration survives per-instance Vulkan reloads.");
+            // Only when the slot still holds ReShade's own exported logger, i.e. the layout is the one verified.
+            auto *slot = reinterpret_cast<UpstreamLogFunction *>(reinterpret_cast<std::uintptr_t>(module) + kUpstreamLogSlotRva);
+            if (g_log != nullptr && reinterpret_cast<void *>(*slot) == reinterpret_cast<void *>(g_log))
+            {
+                g_upstream_log = *slot;
+                *slot = &upstream_log_filter;
+            }
+        }
         if (!canonical)
             log_message(reshade::log::level::warning,
                 "NR BUILD ID: noncanonical addon filename '%s'; keep exactly one active copy named %s.",
@@ -1759,6 +1874,13 @@ BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID)
         int configured_edge_enabled = 1;
         get_config_int("RenoDXNeuralResolution", "MultipassEdgeProtectionEnabled", configured_edge_enabled);
         g_multipass_edge_protection_enabled.store(configured_edge_enabled != 0, std::memory_order_relaxed);
+        int configured_telemetry = 0;
+        get_config_int("RenoDXNeuralResolution", "DiagnosticTelemetry", configured_telemetry);
+        g_diagnostic_telemetry = configured_telemetry != 0;
+        dx12::snippet_bridge::g_trace = g_diagnostic_telemetry;
+        if (g_diagnostic_telemetry)
+            log_text(reshade::log::level::warning,
+                "NR diagnostic telemetry: enabled by DiagnosticTelemetry=1 (one summary per second, control edits and snippet lifetime calls).");
         nr::load_pass_controls(g_pass_controls, &get_config_int);
         nr::load_pass_sections(g_pass_sections, &get_config_int);
         unsigned customized_passes = 0;

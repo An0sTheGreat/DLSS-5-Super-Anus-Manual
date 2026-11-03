@@ -1,4 +1,4 @@
-param([Parameter(Mandatory=$true)][string]$Directory,[switch]$Recovery,[switch]$Capture,[switch]$ScaleChurn,[switch]$MfgCadence,[switch]$InputTrace,[int]$InitialScale=0,[switch]$BoundaryTrace,[switch]$NestedSource,[switch]$NestedCandidate,[switch]$ManagerRelease,[switch]$PassControlsPreview,[switch]$PassInputTrace,[switch]$OfficialBaseline,[switch]$CyberpunkRuntime,[switch]$PassHistoryFix,[switch]$ManagerRelease103)
+param([Parameter(Mandatory=$true)][string]$Directory,[switch]$Recovery,[switch]$Capture,[switch]$ScaleChurn,[switch]$MfgCadence,[switch]$InputTrace,[int]$InitialScale=0,[switch]$BoundaryTrace,[switch]$NestedSource,[switch]$NestedCandidate,[switch]$ManagerRelease,[switch]$PassControlsPreview,[switch]$PassInputTrace,[switch]$OfficialBaseline,[switch]$CyberpunkRuntime,[switch]$PassHistoryFix,[switch]$ManagerRelease103,[string]$Candidate,[string]$RuntimeDir,[string]$ReShadeDll)
 $ErrorActionPreference='Stop'
 if ($Recovery -and $MfgCadence) { throw 'Recovery and MFG cadence use different host loops; run them separately.' }
 $nrRoot=[IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
@@ -33,6 +33,7 @@ if ($ManagerRelease103) {
     if ($OfficialBaseline -or $ManagerRelease -or $PassHistoryFix -or $PassControlsPreview -or $PassInputTrace -or $InputTrace -or $BoundaryTrace -or $NestedCandidate) { throw 'Manager 1.0.3 uses its own release candidate.' }
     $nrCandidate=Join-Path $nrRoot 'build/manager-1.0.3-addon/renodx-dlss5-super-anus.addon64'
 }
+if ($Candidate) { $nrCandidate=[IO.Path]::GetFullPath((Join-Path $nrRoot $Candidate)) }
 if ($OfficialBaseline) {
     if (-not $Recovery -or $Capture -or $ScaleChurn -or $MfgCadence -or $InputTrace -or $BoundaryTrace -or $NestedSource -or $NestedCandidate -or $ManagerRelease -or $PassControlsPreview -or $PassInputTrace -or $InitialScale -ne 100 -or $env:NR_TEST_TEMPORAL_INPUT -notin @('5','6','7')) { throw 'Official baseline requires an isolated temporal recovery run at 100%.' }
     $nrCandidate=Join-Path $nrRoot 'updated-official-renodx-dlss.addon64'
@@ -44,8 +45,9 @@ if ($OfficialBaseline) {
     $nrIdentity=$nrLines[0] | ConvertFrom-Json
     $nrSymbols=$nrLines[1] | ConvertFrom-Json
 }
-Copy-Item -LiteralPath (Join-Path $nrRoot 'build/api-native-ui3-smoke/d3d11.dll') -Destination (Join-Path $nrFixture 'dxgi.dll')
-$nrRuntime=if ($CyberpunkRuntime) { 'W:/SteamLibrary/steamapps/common/Cyberpunk 2077/bin/x64' } else { Join-Path $nrRoot 'build/api-native-ui3-smoke' }
+$nrReShade=if ($ReShadeDll) { $ReShadeDll } else { Join-Path $nrRoot 'build/api-native-ui3-smoke/d3d11.dll' }
+Copy-Item -LiteralPath $nrReShade -Destination (Join-Path $nrFixture 'dxgi.dll')
+$nrRuntime=if ($RuntimeDir) { $RuntimeDir } elseif ($CyberpunkRuntime) { 'W:/SteamLibrary/steamapps/common/Cyberpunk 2077/bin/x64' } else { Join-Path $nrRoot 'build/api-native-ui3-smoke' }
 foreach ($nrDll in @('nvngx_dlss.dll','nvngx_dlssnr.dll')) {
     $nrSource=Join-Path $nrRuntime $nrDll
     $nrDestination=Join-Path $nrFixture $nrDll

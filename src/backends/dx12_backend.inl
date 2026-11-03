@@ -132,6 +132,7 @@ LocalMemoryAdapterCache g_local_memory_adapter;
 
 void collect_resources_locked(ULONGLONG now, unsigned destruction_budget = UINT_MAX);
 std::uint64_t invoke_native_evaluation(void *input, bool managed = false);
+#include "nr_snippet_bridge.inl"
 
 void log_fallback_once(unsigned generation, const char *reason)
 {
@@ -560,6 +561,7 @@ bool release_native_feature(ResourceSet &set)
 std::uint64_t invoke_native_evaluation(void *input, bool managed)
 {
     ScopedLock lock(g_render_mutex);
+    snippet_bridge::install();
     const auto original = reinterpret_cast<EvaluateFunction>(
         reinterpret_cast<std::uintptr_t>(g_target_module) + kEvaluateWrapperRva);
     auto *record = resolve_evaluation_command_locked(field<void *>(input, 0));
@@ -1057,6 +1059,7 @@ bool close_quiescent_private_caches(reshade::api::device *device)
 
 void maintain_resources()
 {
+    snippet_bridge::install();
     const ULONGLONG now = GetTickCount64();
     static ULONGLONG next_collect = 0;
     if (now < next_collect) return;
@@ -2144,6 +2147,7 @@ void on_init_command_list(reshade::api::command_list *command_list)
     if (native_command_list == 0 || native_device == 0)
         return;
 
+    snippet_bridge::track(command_list, native_command_list);
     ScopedLock lock(g_render_mutex);
     if (claim_command_list_locked(command_list, device, native_command_list, native_device)) return;
     if (!g_command_registry_warning_logged.exchange(true, std::memory_order_relaxed))
@@ -2153,6 +2157,7 @@ void on_init_command_list(reshade::api::command_list *command_list)
 
 void on_destroy_command_list(reshade::api::command_list *command_list)
 {
+    if (command_list != nullptr) snippet_bridge::forget(command_list->get_native());
     ScopedLock lock(g_render_mutex);
     capture::reset_command(command_list);
     for (auto &tracked : g_tracked_command_lists)

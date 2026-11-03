@@ -47,6 +47,10 @@ PATCHES = {
     0x0AAC50: (bytes.fromhex("E9 FB 0A 02 00"), "init_command_list_bridge", "jmp"),
     0x0AB890: (bytes.fromhex("56 57 53 48 83 EC 50"), "destroy_command_list_bridge", "jmp7"),
     0x0AB9B0: (bytes.fromhex("55 41 57 41 56"), "destroy_resource_bridge", "jmp"),
+    # init_swapchain tags the native swapchain through IDXGIObject::SetPrivateData. A Vulkan
+    # VkSwapchainKHR is not a COM object, so only D3D9-D3D12 swapchains may take that call.
+    0x0A4F44: (bytes.fromhex("48 85 C0 74 26"), "swapchain_native_guard_bridge", "jmp"),
+    0x0A5F4B: (bytes.fromhex("48 85 C0 74 17"), "swapchain_native_destroy_guard_bridge", "jmp"),
 }
 INPUT_TRACE_PATCHES = {
     # Both insertion paths for the existing post-vendor native-SR observer.

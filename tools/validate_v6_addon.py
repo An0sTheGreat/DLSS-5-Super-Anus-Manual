@@ -66,6 +66,7 @@ def main() -> None:
     parser.add_argument("--integrated-feeder-preview", action="store_true")
     parser.add_argument("--integrated-feeder-release", action="store_true")
     parser.add_argument("--addon-version", default="1.0.3")
+    parser.add_argument("--addon-build", type=int, help="expected build number when it is not implied by the mode flags")
     args = parser.parse_args()
 
     base_bytes = args.base.read_bytes()
@@ -83,7 +84,7 @@ def main() -> None:
     if args.integrated_release or pass_controls:
         assert not args.framegen_input_trace and args.experimental_dx11 and args.experimental_vulkan
         history_fix = b"NR BUILD ID: 1.0.3-pass-controls.10-history.1 module=" in addon.data
-        build_id = b"1.1.2-integrated-feeder.1" if neural_controls else b"1.1.0-dx11-bridge-retention.2" if args.dx11_bridge_retention_release else b"1.0.9-vram-warning.2" if args.vram_warning_preview or args.vram_warning_release else b"1.0.9-startup-history.1" if args.startup_history_release else b"1.0.8-startup-history.1" if args.startup_history_preview else b"1.0.8-multipass-edge.1" if args.multipass_edge_release else b"1.0.6-slider-reset.1" if args.slider_reset_release else b"1.0.5-motion-runtime.1" if args.motion_runtime_release else b"1.0.3-manager-release.3" if args.pass_controls_release else (b"1.0.3-pass-controls.10-history.1" if history_fix else b"1.0.3-pass-controls.9") if args.pass_controls_preview else b"1.0.3-framegen-upstream.4"
+        build_id = b"1.1.4-nr-runtime-compat.1" if neural_controls else b"1.1.0-dx11-bridge-retention.2" if args.dx11_bridge_retention_release else b"1.0.9-vram-warning.2" if args.vram_warning_preview or args.vram_warning_release else b"1.0.9-startup-history.1" if args.startup_history_release else b"1.0.8-startup-history.1" if args.startup_history_preview else b"1.0.8-multipass-edge.1" if args.multipass_edge_release else b"1.0.6-slider-reset.1" if args.slider_reset_release else b"1.0.5-motion-runtime.1" if args.motion_runtime_release else b"1.0.3-manager-release.3" if args.pass_controls_release else (b"1.0.3-pass-controls.10-history.1" if history_fix else b"1.0.3-pass-controls.9") if args.pass_controls_preview else b"1.0.3-framegen-upstream.4"
         assert b"NR BUILD ID: " + build_id in addon.data
         assert b"NR nested-source guard disabled:" in addon.data
         if args.startup_history_preview or args.startup_history_release or args.vram_warning_preview or args.vram_warning_release or args.dx11_bridge_retention_release or neural_controls:
@@ -115,7 +116,7 @@ def main() -> None:
         rva, size = addon.directory(2)
         assert new_start <= rva and rva + size <= new_end
         diagnostic = b"NR BUILD ID: 1.0.3-pass-controls.9-input-trace.1 module=" in addon.data
-        expected_build = 31 if args.integrated_feeder_release else 30 if neural_controls else 23 if args.dx11_bridge_retention_release else 21 if args.vram_warning_preview or args.vram_warning_release else 19 if args.startup_history_preview or args.startup_history_release else 18 if args.multipass_edge_release else 17 if args.slider_reset_release else 16 if args.motion_runtime_release else 12 if args.pass_controls_release else 11 if history_fix else 10 if diagnostic else 9
+        expected_build = args.addon_build or (31 if args.integrated_feeder_release else 30 if neural_controls else 23 if args.dx11_bridge_retention_release else 21 if args.vram_warning_preview or args.vram_warning_release else 19 if args.startup_history_preview or args.startup_history_release else 18 if args.multipass_edge_release else 17 if args.slider_reset_release else 16 if args.motion_runtime_release else 12 if args.pass_controls_release else 11 if history_fix else 10 if diagnostic else 9)
         validate_version(base, addon, args.addon, expected_build,
             release=args.pass_controls_release or args.motion_runtime_release or args.slider_reset_release or args.multipass_edge_release or args.startup_history_release or args.vram_warning_release or args.dx11_bridge_retention_release or args.dx11_neural_controls_release or args.integrated_feeder_release,
             version=args.addon_version)
@@ -153,7 +154,7 @@ def main() -> None:
             if base.data[offset] != addon.data[offset]:
                 actual_offsets.add(offset)
     assert actual_offsets <= allowed_offsets
-    assert len(PATCHES) == 11
+    assert len(PATCHES) == 13
 
     base_name_va = struct.unpack_from("<Q", base.data, name_pointer_offset)[0]
     base_name_rva = base_name_va - base.image_base

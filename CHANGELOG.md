@@ -2,6 +2,28 @@
 
 All notable public changes are documented here.
 
+## [1.1.4.34] - 2026-10-26
+
+- Run NVIDIA's signed DLSSNR 310.9.16: its feature creation binds the NGX core's
+  descriptor heaps, which games create on ReShade's proxy device, so Neural
+  Rendering commands now record into the game's NGX command list instead of the
+  unwrapped native list (previously an access violation in D3D12Core). The SF
+  310.8 repack keeps the native list.
+- Skip ReleaseFeature for a 310.9.16 handle the runtime already unmapped at
+  device teardown (logged), instead of faulting on exit.
+- Vulkan NR path accepts 310.9.16 alongside both 310.8 builds.
+- Opt-in `DiagnosticTelemetry=1` in `[RenoDXNeuralResolution]`: per-second
+  summary and NR create/release/shutdown traces; off by default.
+- Known: on NVIDIA driver 617.42 every 310.8 runtime is ~40x slower than
+  310.9.16 with a much weaker neural result; use 310.9.16 on RTX 50 GPUs.
+- Added `tests/nr_contract_probe.cpp` (`scripts/test/test-nr-contract.cmd`)
+  and runtime/ReShade overrides for `tools/run-framegen-fixture.ps1`.
+
+## [1.1.3.33] - 2026-10-03
+
+- Vulkan: range-compress HDR output around the neural pass (`VulkanNrKnee`),
+  fixing bright tiles; transfer above 100%, sharpness, encoding and diffuse
+  white now apply; overlay status reports Active.
 ## [1.1.2.31] - 2026-09-21
 
 - Integrate DLSS5 Feeder for manager-configured non-DLSS DX11/DX12 games.

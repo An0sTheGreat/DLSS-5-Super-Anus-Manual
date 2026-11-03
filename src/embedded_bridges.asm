@@ -22,6 +22,8 @@ PUBLIC init_command_list_bridge
 PUBLIC destroy_command_list_bridge
 PUBLIC destroy_resource_bridge
 PUBLIC auto_native_source_bridge
+PUBLIC swapchain_native_guard_bridge
+PUBLIC swapchain_native_destroy_guard_bridge
 
 .code
 
@@ -279,6 +281,65 @@ destroy_device_bridge PROC
     add rax, qword ptr [module_base]
     jmp rax
 destroy_device_bridge ENDP
+
+; Replaces "test rax,rax / je 0A4F6F" after upstream init_swapchain fetched the native swapchain.
+; Upstream then calls IDXGIObject::SetPrivateData on it. Only D3D9-D3D12 swapchains are COM
+; objects; a Vulkan/OpenGL native handle must skip the call. The API is re-queried exactly the
+; way upstream did earlier in the function (swapchain->get_device()->get_api()), because the
+; stack copy it kept is reused as scratch. RAX (native pointer) is preserved for the resume path.
+swapchain_native_guard_bridge PROC
+    test rax, rax
+    jz swapchain_native_skip
+    push rax
+    sub rsp, 28h
+    mov rcx, qword ptr [rbp+0E0h]
+    mov rax, qword ptr [rcx]
+    call qword ptr [rax+18h]
+    mov rcx, rax
+    mov rax, qword ptr [rcx]
+    call qword ptr [rax+18h]
+    add rsp, 28h
+    mov ecx, eax
+    pop rax
+    sub ecx, 9000h
+    cmp ecx, 3000h
+    ja swapchain_native_skip
+    mov rcx, 0A4F49h
+    add rcx, qword ptr [module_base]
+    jmp rcx
+swapchain_native_skip:
+    mov rcx, 0A4F6Fh
+    add rcx, qword ptr [module_base]
+    jmp rcx
+swapchain_native_guard_bridge ENDP
+
+; Same guard for destroy_swapchain, which clears the tag with SetPrivateData(guid, 0, 0). The
+; swapchain being destroyed is the first member of the entry held in RDI. Resume 0A5F50, skip 0A5F67.
+swapchain_native_destroy_guard_bridge PROC
+    test rax, rax
+    jz swapchain_destroy_skip
+    push rax
+    sub rsp, 28h
+    mov rcx, qword ptr [rdi]
+    mov rax, qword ptr [rcx]
+    call qword ptr [rax+18h]
+    mov rcx, rax
+    mov rax, qword ptr [rcx]
+    call qword ptr [rax+18h]
+    add rsp, 28h
+    mov ecx, eax
+    pop rax
+    sub ecx, 9000h
+    cmp ecx, 3000h
+    ja swapchain_destroy_skip
+    mov rcx, 0A5F50h
+    add rcx, qword ptr [module_base]
+    jmp rcx
+swapchain_destroy_skip:
+    mov rcx, 0A5F67h
+    add rcx, qword ptr [module_base]
+    jmp rcx
+swapchain_native_destroy_guard_bridge ENDP
 
 init_command_list_bridge PROC
     sub rsp, 28h
