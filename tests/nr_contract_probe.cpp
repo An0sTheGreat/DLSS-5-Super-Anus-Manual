@@ -203,7 +203,7 @@ int main(int argc, char **argv)
 {
     std::setvbuf(stdout, nullptr, _IONBF, 0);
     unsigned cw = 1920, ch = 1080, iw = 0, ih = 0, ow = 0, oh = 0, frames = 3, churn = 0;
-    bool in_place = false, aliases = true, proxy_list = false, empty_core_path = false, private_params = false, dump_keys = false, core_native_too = false, debug_layer = false; float intensity = 1.f, tone = 1.f;
+    bool in_place = false, aliases = true, proxy_list = false, empty_core_path = false, private_params = false, dump_keys = false, core_native_too = false, heap_layout = false, debug_layer = false; float intensity = 1.f, tone = 1.f;
     for (int i = 1; i < argc; ++i)
     {
         const std::string a = argv[i]; const char *v = i + 1 < argc ? argv[i + 1] : "";
@@ -220,6 +220,7 @@ int main(int argc, char **argv)
         else if (a == "--private-params") private_params = true;
         else if (a == "--dump-keys") dump_keys = true;
         else if (a == "--core-native-too") core_native_too = true;
+        else if (a == "--heap-layout") heap_layout = true;
         else if (a == "--empty-core-path") empty_core_path = true;
         else if (a == "--debug-layer") debug_layer = true;
         else if (a == "--keys") { aliases = std::strcmp(v, "minimal") != 0; ++i; }
@@ -250,6 +251,27 @@ int main(int argc, char **argv)
     { ID3D12Fence *f = nullptr; check(created->CreateFence(0, D3D12_FENCE_FLAG_NONE, IID_PPV_ARGS(&f)), "unwrap fence");
       check(f->GetDevice(IID_PPV_ARGS(&native)), "unwrap device"); f->Release(); }
     std::printf("device: created=%p native=%p wrapped=%d\n", static_cast<void *>(created), static_cast<void *>(native), created != native);
+    if (heap_layout)
+    {
+        // Where a ReShade descriptor-heap proxy keeps its native heap.
+        D3D12_DESCRIPTOR_HEAP_DESC hd = {}; hd.Type = D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV; hd.NumDescriptors = 64; hd.Flags = D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE;
+        ID3D12DescriptorHeap *proxy = nullptr; check(created->CreateDescriptorHeap(&hd, IID_PPV_ARGS(&proxy)), "proxy heap");
+        auto module_of = [](const void *a) { HMODULE m = nullptr; GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, static_cast<LPCWSTR>(a), &m); wchar_t n[MAX_PATH] = {}; if (m) GetModuleFileNameW(m, n, MAX_PATH); return std::wstring(n); };
+        std::printf("proxy heap %p vtable module %ls cpu=%llx\n", static_cast<void *>(proxy), module_of(*reinterpret_cast<void **>(proxy)).c_str(), proxy->GetCPUDescriptorHandleForHeapStart().ptr);
+        for (int off = 8; off <= 0x40; off += 8)
+        {
+            auto *candidate = *reinterpret_cast<void **>(reinterpret_cast<unsigned char *>(proxy) + off);
+            MEMORY_BASIC_INFORMATION mi = {};
+            if (!candidate || !VirtualQuery(candidate, &mi, sizeof(mi)) || mi.State != MEM_COMMIT) continue;
+            const auto vt = *reinterpret_cast<void **>(candidate);
+            const auto mod = module_of(vt);
+            if (mod.find(L"D3D12Core") == std::wstring::npos) continue;
+            auto *heap = static_cast<ID3D12DescriptorHeap *>(candidate);
+            std::printf("  +0x%02x -> %p (%ls) cpu=%llx\n", off, candidate, mod.c_str(), heap->GetCPUDescriptorHandleForHeapStart().ptr);
+        }
+        GUID none = {}; (void)none;
+        return 0;
+    }
     ID3D12Device *core_device = created;
     g.device = native;
     ID3D12Device *list_device = proxy_list ? created : native;

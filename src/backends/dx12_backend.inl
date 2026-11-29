@@ -2147,6 +2147,7 @@ void on_init_command_list(reshade::api::command_list *command_list)
     if (native_command_list == 0 || native_device == 0)
         return;
 
+    snippet_bridge::install(); // before upstream's first lazy Init_Ext
     snippet_bridge::track(command_list, native_command_list);
     ScopedLock lock(g_render_mutex);
     if (claim_command_list_locked(command_list, device, native_command_list, native_device)) return;

@@ -2,6 +2,15 @@
 
 All notable public changes are documented here.
 
+## [1.1.5.35] - 2026-11-29
+
+- Fix a crash when enabling NR with DLSSNR 310.9.16 in games whose NGX core
+  initialises on ReShade's proxy device (e.g. Kingdom Come: Deliverance II):
+  DLSSNR is now initialised on that same proxy device, so its descriptor heaps,
+  command list and CPU handles stay in one domain.
+- Install the snippet bridge when the first command list is created, before the
+  lazy DLSSNR initialisation.
+
 ## [1.1.4.34] - 2026-10-26
 
 - Run NVIDIA's signed DLSSNR 310.9.16: its feature creation binds the NGX core's

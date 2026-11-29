@@ -54,4 +54,43 @@ vk_init_project_ext_thunk PROC
     jmp qword ptr [g_vk_original_init_project_ext]
 vk_init_project_ext_thunk ENDP
 
+; D3D12 NGX core Init: same return-address rule. Record only the device (third register
+; argument, or the fifth argument on the stack for Init_ProjectID) in an 8-entry ring and
+; tail-jump; the DX12 snippet bridge classifies recorded devices later.
+EXTERN g_d3d12_init_devices:QWORD
+EXTERN g_d3d12_init_count:QWORD
+EXTERN g_d3d12_original_init:QWORD
+EXTERN g_d3d12_original_init_ext:QWORD
+EXTERN g_d3d12_original_init_project:QWORD
+
+PUBLIC d3d12_init_thunk
+PUBLIC d3d12_init_ext_thunk
+PUBLIC d3d12_init_project_thunk
+
+.code
+
+RECORD_DEVICE MACRO source
+    mov r10, qword ptr [g_d3d12_init_count]
+    and r10, 7
+    lea r11, g_d3d12_init_devices
+    mov qword ptr [r11+r10*8], source
+    lock inc qword ptr [g_d3d12_init_count]
+ENDM
+
+d3d12_init_thunk PROC
+    RECORD_DEVICE r8
+    jmp qword ptr [g_d3d12_original_init]
+d3d12_init_thunk ENDP
+
+d3d12_init_ext_thunk PROC
+    RECORD_DEVICE r8
+    jmp qword ptr [g_d3d12_original_init_ext]
+d3d12_init_ext_thunk ENDP
+
+d3d12_init_project_thunk PROC
+    mov rax, qword ptr [rsp+28h]
+    RECORD_DEVICE rax
+    jmp qword ptr [g_d3d12_original_init_project]
+d3d12_init_project_thunk ENDP
+
 END

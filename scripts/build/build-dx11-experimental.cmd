@@ -242,6 +242,17 @@ if /i "%~1"=="manager-release-1.1.4" (
  set NR_FEEDER_PATCH=--feeder-embedded "%ROOT%build\dlss5_feed_embedded.dll"
  if not exist "%ROOT%build\manager-1.1.4-addon" mkdir "%ROOT%build\manager-1.1.4-addon" || exit /b 1
 )
+if /i "%~1"=="manager-release-1.1.5" (
+ set "NR_OUTPUT=%ROOT%build\manager-1.1.5-addon\renodx-dlss5-super-anus.addon64"
+ set "NR_PROBE_DEFINE=/DNR_DX11_GAME_TEST /DNR_EXPERIMENTAL_VULKAN /DNR_NESTED_SOURCE_GUARD /DNR_MULTIPASS_EDGE_RELEASE /DNR_STARTUP_HISTORY_RELEASE /DNR_VRAM_WARNING_RELEASE /DNR_DX11_BRIDGE_RETENTION_RELEASE /DNR_DX11_NEURAL_CONTROLS_RELEASE"
+ set "NR_VALIDATION_FLAGS=--dx11-game-test --experimental-vulkan --integrated-feeder-release --addon-version 1.1.5 --addon-build 35"
+ set "NR_PATCH_FLAGS=--addon-build 35 --addon-version 1.1.5 --release-version"
+ set "NR_TEST_DEFINE=/DNR_DX11_GAME_TEST"
+ set NR_VULKAN_INCLUDE=/I "%ROOT%build\vulkan-headers-api\Include"
+ set "NR_FEEDER_BUILD=1"
+ set NR_FEEDER_PATCH=--feeder-embedded "%ROOT%build\dlss5_feed_embedded.dll"
+ if not exist "%ROOT%build\manager-1.1.5-addon" mkdir "%ROOT%build\manager-1.1.5-addon" || exit /b 1
+)
 call "C:\Program Files (x86)\Microsoft Visual Studio\18\BuildTools\VC\Auxiliary\Build\vcvars64.bat" >nul || exit /b 1
 "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxc.exe" /nologo /T cs_6_0 /E Resample /Fo "%ROOT%build\neural_resample_v66.cso" "%ROOT%src\neural_resample.hlsl" || exit /b 1
 python "%ROOT%tools\binary_to_header.py" "%ROOT%build\neural_resample_v66.cso" "%ROOT%src\neural_resample_shader.hpp" g_neural_resample_shader || exit /b 1
@@ -302,6 +313,7 @@ if /i "%~1"=="manager-release-1.1.1" call "%ROOT%scripts\test\test-vulkan-export
 if /i "%~1"=="manager-release-1.1.2" call "%ROOT%scripts\test\test-vulkan-export-lookup.cmd" || exit /b 1
 if /i "%~1"=="manager-release-1.1.3" call "%ROOT%scripts\test\test-vulkan-export-lookup.cmd" || exit /b 1
 if /i "%~1"=="manager-release-1.1.4" call "%ROOT%scripts\test\test-vulkan-export-lookup.cmd" || exit /b 1
+if /i "%~1"=="manager-release-1.1.5" call "%ROOT%scripts\test\test-vulkan-export-lookup.cmd" || exit /b 1
 if /i "%~1"=="vulkan-instance-reload-preview" call "%ROOT%scripts\test\test-vulkan-export-lookup.cmd" || exit /b 1
 if /i "%~1"=="integrated-feeder-preview" call "%ROOT%scripts\test\test-vulkan-export-lookup.cmd" || exit /b 1
 if /i "%~1"=="vram-warning-preview" call "%ROOT%scripts\test\test-vulkan-export-lookup.cmd" || exit /b 1

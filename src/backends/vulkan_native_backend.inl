@@ -825,6 +825,13 @@ FARPROC WINAPI get_proc_address_dispatch(HMODULE module, LPCSTR name)
     const auto is = [name](const char *wanted) { size_t i = 0; while (name[i] && wanted[i] && name[i] == wanted[i]) ++i; return name[i] == wanted[i]; };
     FARPROC replacement = nullptr;
     if (!intercept_enabled) return target;
+    if (name[0] == 'N' && module_filter(module))
+    {
+        // Tail-jump thunks (vulkan_init_thunks.asm) record the device for the DX12 snippet bridge.
+        if (is("NVSDK_NGX_D3D12_Init")) { g_d3d12_original_init = reinterpret_cast<void *>(target); return reinterpret_cast<FARPROC>(&d3d12_init_thunk); }
+        if (is("NVSDK_NGX_D3D12_Init_Ext")) { g_d3d12_original_init_ext = reinterpret_cast<void *>(target); return reinterpret_cast<FARPROC>(&d3d12_init_ext_thunk); }
+        if (is("NVSDK_NGX_D3D12_Init_ProjectID")) { g_d3d12_original_init_project = reinterpret_cast<void *>(target); return reinterpret_cast<FARPROC>(&d3d12_init_project_thunk); }
+    }
     const bool ngx_vulkan_name = name[0] == 'N' && name[1] == 'V' && name[2] == 'S' && name[3] == 'D' && name[4] == 'K' && name[5] == '_' && name[6] == 'N' &&
         name[7] == 'G' && name[8] == 'X' && name[9] == '_' && name[10] == 'V' && name[11] == 'U' && name[12] == 'L';
     if (!ngx_vulkan_name) return target;

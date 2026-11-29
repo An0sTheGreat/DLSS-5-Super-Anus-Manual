@@ -111,6 +111,12 @@ void *g_vk_original_init_ext2 = nullptr, *g_vk_original_init_project = nullptr, 
 void vk_init_ext2_thunk();
 void vk_init_project_thunk();
 void vk_init_project_ext_thunk();
+// D3D12 NGX core Init: device pointers recorded by the thunks (ring of 8) for the DX12 snippet bridge.
+unsigned long long g_d3d12_init_devices[8] = {}, g_d3d12_init_count = 0;
+void *g_d3d12_original_init = nullptr, *g_d3d12_original_init_ext = nullptr, *g_d3d12_original_init_project = nullptr;
+void d3d12_init_thunk();
+void d3d12_init_ext_thunk();
+void d3d12_init_project_thunk();
 }
 
 namespace
@@ -1787,7 +1793,7 @@ BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID)
         }
         log_message(reshade::log::level::info,
 #if defined(NR_DX11_NEURAL_CONTROLS_RELEASE)
-            "NR BUILD ID: 1.1.4-nr-runtime-compat.1 module=%s config-schema=9.",
+            "NR BUILD ID: 1.1.5-kcd2-proxy-init.1 module=%s config-schema=9.",
 #elif defined(NR_DX11_BRIDGE_RETENTION_RELEASE)
             "NR BUILD ID: 1.1.0-dx11-bridge-retention.2 module=%s config-schema=9.",
 #elif defined(NR_VRAM_WARNING_RELEASE) || defined(NR_VRAM_WARNING_PREVIEW)
